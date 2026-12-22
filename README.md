@@ -208,6 +208,42 @@ iex -S mix phx.server
 
 The OCSF Server (the Schema Browser) can then be accessed by browsing [`localhost:8080`](http://localhost:8080).
 
+### Running with the helper script (`scripts/run-local.sh`)
+`scripts/run-local.sh` automates the steps above for local development on macOS: it makes sure Elixir is installed, compiles an OCSF schema in browser mode, fetches the dependencies, and starts the server. Each step is skipped if it has already been done, so later runs start quickly.
+
+The script requires a local clone of the [ocsf/ocsf-schema](https://github.com/ocsf/ocsf-schema) repo. It does **not** clone it for you. Check out the branch or tag you want to serve first, and pass the clone's location with `--schema-repo`:
+
+```shell
+git clone https://github.com/ocsf/ocsf-schema.git ~/github/ocsf/ocsf-schema
+git -C ~/github/ocsf/ocsf-schema checkout v1.6.0   # optional: pick a release tag instead of main
+cd ~/github/ocsf/ocsf-server
+scripts/run-local.sh --schema-repo ~/github/ocsf/ocsf-schema
+```
+
+Then browse [`localhost:8080`](http://localhost:8080). The Swagger UI is at [`localhost:8080/doc`](http://localhost:8080/doc). Press `Ctrl-C` twice to stop the server.
+
+#### Options
+| Option | Description |
+| ------ | ----------- |
+| `--schema-repo PATH` | **Required.** Path to a local clone of `ocsf/ocsf-schema`. The script checks that it contains `version.json` and `dictionary.json`. |
+| `--recompile` | Recompile the schema even if a compiled file already exists. Use this after changing files in the schema repo without committing them. |
+| `--no-install` | Never install Elixir. The script stops with an error if `mix` is not found. |
+| `-h`, `--help` | Show usage. |
+
+#### Environment variables
+| Variable Name | Description |
+| ------------- | ----------- |
+| `OCSF_WORKDIR` | Where the Python virtual environment and compiled schemas are kept. Default: `~/ocsf-compiled-schemas`. |
+| `HTTP_PORT` | The port the server listens on. Default: `8080`. |
+
+#### What the script does
+1. **Elixir and Erlang.** If `mix` and `erl` are not on your `PATH`, they are installed with [mise](https://mise.jdx.dev) or [asdf](https://asdf-vm.com) (using the versions in `.tool-versions`) if you have either, otherwise with `brew install elixir`.
+2. **Schema compiler.** Installs [`ocsf-schema-compiler`](https://pypi.org/project/ocsf-schema-compiler/) into a Python virtual environment in `$OCSF_WORKDIR/.venv`. Python 3 is required (see [What's required to run locally](#whats-required-to-run-locally)).
+3. **Schema.** Compiles the schema repo in browser mode to `$OCSF_WORKDIR/ocsf-schema-<git describe>-browser.json`, for example `ocsf-schema-1.10-7-g46ec52ee-browser.json`. The name comes from `git describe`, so checking out a different commit or tag compiles a new file automatically. The `version` inside the compiled file, which comes from the schema repo's `version.json`, is what the server reports.
+4. **Server.** Runs `mix deps.get`, then `mix phx.server` with `SCHEMA_FILE` pointing at the compiled file.
+
+To serve a different schema version, check out another tag in your schema clone and run the script again. To try a private extension, or any other compiler option, compile the schema yourself as described [above](#compile-an-ocsf-schema) and start the server with `SCHEMA_FILE` as in [Running the schema server](#running-the-schema-server).
+
 ### Reloading the schema
 You can use the following command in the `iex` shell to force reloading the current compiled schema file, or a different one.
 
